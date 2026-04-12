@@ -166,7 +166,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: your-backend-domain.example.com
+    - host: evwdlnzdijmq.sealosbja.site
       http:
         paths:
           - path: /
