@@ -1,0 +1,1 @@
+本项目是基于uniapp、Vue3框架、Sealos云服务器、MongoDB数据库，后端采用Node.js制作，采用鸿蒙6系统的UI设计风格

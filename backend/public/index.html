@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>摇一摇大屏幕互动</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ==========================================================================
+       全局重置与基础设置 (极致优化性能版)
+       ========================================================================== */
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      /* 纯CSS轻量级渐变背景，放弃Canvas，彻底解决卡顿 */
+      background: linear-gradient(135deg, #A71C1C 0%, #D32F2F 50%, #8B0000 100%);
+      color: #fff;
+      overflow: hidden;
+      /* 开启硬件加速 */
+      transform: translateZ(0);
+    }
+
+    /* 简单的CSS漂浮粒子(替代Canvas烟花，极低性能消耗) */
+    .bg-particles {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .particle {
+      position: absolute;
+      display: block;
+      width: 4px;
+      height: 4px;
+      background: rgba(255, 215, 0, 0.6);
+      border-radius: 50%;
+      bottom: -10px;
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(1); opacity: 0; }
+      20% { opacity: 0.8; }
+      80% { opacity: 0.5; }
+      100% { transform: translateY(-100vh) scale(1.5); opacity: 0; }
+    }
+
+    #app {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 2vw;
+      box-sizing: border-box;
+    }
+
+    /* ==========================================================================
+       头部区域 (扁平化，去除了导致卡顿的重阴影和高斯模糊)
+       ========================================================================== */
+    .header {
+      text-align: center;
+      margin-bottom: 2vh;
+    }
+    .header h1 {
+      font-size: 4vw;
+      margin: 0;
+      font-weight: 900;
+      letter-spacing: 6px;
+      /* 金色渐变色填充 */
+      background: linear-gradient(180deg, #FFF1B9 0%, #FFD700 45%, #FFA500 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      /* 保持右下的深红色偏移阴影 */
+      filter: drop-shadow(4px 4px 0px #5E0000);
+    }
+    .subtitle {
+      font-size: 1.2vw;
+      color: #FFD700;
+      margin-top: 10px;
+      letter-spacing: 4px;
+      font-weight: bold;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    }
+
+    /* ==========================================================================
+       主内容区 (扁平化卡片)
+       ========================================================================== */
+    .main-content {
+      flex: 1;
+      /* 纯色带极低透明度，放弃 backdrop-filter (模糊极度消耗GPU) */
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 16px;
+      border: 1px solid rgba(255, 215, 0, 0.3);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    /* ==========================================================================
+       控制面板
+       ========================================================================== */
+    .control-panel {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 15px;
+      border-radius: 12px;
+      background: rgba(139, 0, 0, 0.4);
+    }
+    .control-label {
+      font-size: 1.5vw;
+      font-weight: bold;
+      color: #FFD700;
+    }
+    .control-panel input {
+      font-size: 1.5vw;
+      font-weight: bold;
+      color: #D32F2F;
+      padding: 8px 12px;
+      width: 120px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+      text-align: center;
+      background: #FFF8DC;
+    }
+    .btn {
+      font-size: 1.4vw;
+      padding: 10px 30px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      letter-spacing: 1px;
+      /* 使用 transform 替代动画提升性能 */
+      transition: transform 0.1s ease;
+    }
+    .btn:active {
+      transform: scale(0.95);
+    }
+    .btn-start {
+      background: #FFB300;
+      color: #8B0000;
+    }
+    .btn-stop {
+      background: #E53935;
+      color: white;
+    }
+    
+    /* ==========================================================================
+       比赛赛道区域 (核心性能优化区)
+       ========================================================================== */
+    .track-area {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 10px;
+      /* 开启硬件加速 */
+      transform: translateZ(0);
+      will-change: transform;
+    }
+    
+    /* 极简滚动条 */
+    .track-area::-webkit-scrollbar { width: 6px; }
+    .track-area::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 3px; }
+    .track-area::-webkit-scrollbar-thumb { background: rgba(255, 215, 0, 0.5); border-radius: 3px; }
+
+    .track {
+      display: flex;
+      align-items: center;
+      margin-bottom: 12px;
+      /* 纯色背景替代渐变，减少重绘 */
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 8px;
+      padding: 10px 15px;
+      border-left: 4px solid #FFD700;
+    }
+    
+    /* Vue transition-group 动画 */
+    .list-move {
+      transition: transform 0.4s ease;
+    }
+    .list-enter-active {
+      transition: all 0.4s ease;
+    }
+    .list-leave-active {
+      transition: all 0.4s ease;
+      position: absolute;
+      width: calc(100% - 30px); /* 修复离场元素宽度塌陷问题 */
+    }
+    .list-enter, .list-leave-to {
+      opacity: 0;
+      transform: translateX(-30px);
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 8px; /* 圆角矩形比正圆形渲染略快 */
+      background: #333;
+      margin-right: 15px;
+      flex-shrink: 0;
+    }
+    .user-info {
+      width: 150px;
+      font-size: 1.4vw;
+      font-weight: bold;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #FFF;
+    }
+    .progress-bar-container {
+      flex: 1;
+      height: 24px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      margin: 0 20px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #FFCA28;
+      border-radius: 12px;
+      width: 0%;
+      /* 仅 transition width，使用 ease-out 感觉更丝滑 */
+      transition: width 0.3s ease-out;
+      /* 强制开启GPU加速 */
+      transform: translateZ(0);
+    }
+    .score-text {
+      width: 80px;
+      font-size: 1.8vw;
+      font-weight: bold;
+      text-align: right;
+      color: #FFD700;
+    }
+    
+    /* ==========================================================================
+       其他UI组件
+       ========================================================================== */
+    .timer {
+      font-size: 4vw;
+      font-weight: bold;
+      text-align: center;
+      color: #FFE066;
+      margin: 0;
+      line-height: 1;
+    }
+    
+    /* ==========================================================================
+       最终排名荣誉榜 (极简精致UI)
+       ========================================================================== */
+    .ranking-board {
+      text-align: center;
+      padding: 0 10%;
+    }
+    .rank-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 1.6vw;
+      margin: 15px auto;
+      padding: 15px 30px;
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 215, 0, 0.15);
+      transition: transform 0.2s;
+    }
+    .rank-item:hover {
+      transform: scale(1.01);
+      background: rgba(0, 0, 0, 0.3);
+    }
+    
+    /* 基础排版分区 */
+    .rank-left {
+      display: flex;
+      align-items: center;
+      width: 25%;
+    }
+    .rank-middle {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      justify-content: flex-start;
+      padding-left: 2vw;
+    }
+    .rank-right {
+      width: 20%;
+      text-align: right;
+    }
+
+    /* 排名数字/图标 */
+    .rank-num {
+      font-size: 1.8vw;
+      font-weight: 900;
+      color: #FFD700;
+      min-width: 60px;
+      text-align: center;
+    }
+    
+    /* 前三名专属样式 */
+    .rank-item.rank-1 { 
+      background: linear-gradient(90deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 215, 0, 0.05) 100%);
+      border: 1px solid rgba(255, 215, 0, 0.6);
+      transform: scale(1.03);
+      margin: 25px auto;
+      box-shadow: 0 4px 15px rgba(255, 215, 0, 0.15);
+    }
+    .rank-item.rank-2 { 
+      background: linear-gradient(90deg, rgba(224, 224, 224, 0.15) 0%, rgba(224, 224, 224, 0.05) 100%);
+      border: 1px solid rgba(224, 224, 224, 0.4);
+      transform: scale(1.01);
+    }
+    .rank-item.rank-3 { 
+      background: linear-gradient(90deg, rgba(205, 127, 50, 0.15) 0%, rgba(205, 127, 50, 0.05) 100%);
+      border: 1px solid rgba(205, 127, 50, 0.4);
+    }
+
+    /* 皇冠图标 */
+    .crown-icon {
+      font-size: 2vw;
+      margin-right: 10px;
+    }
+
+    /* 头像与昵称 */
+    .rank-avatar {
+      width: 3.5vw;
+      height: 3.5vw;
+      border-radius: 50%;
+      border: 2px solid #FFD700;
+      margin-right: 1.5vw;
+      background: #333;
+    }
+    .rank-1 .rank-avatar { width: 4.5vw; height: 4.5vw; border-width: 3px; }
+    .rank-2 .rank-avatar { border-color: #E0E0E0; }
+    .rank-3 .rank-avatar { border-color: #CD7F32; }
+
+    .rank-nickname {
+      font-weight: bold;
+      color: #FFF;
+      font-size: 1.8vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 15vw;
+    }
+    .rank-1 .rank-nickname { font-size: 2.2vw; color: #FFD700; }
+
+    /* 分数展示 */
+    .rank-score {
+      font-weight: 900;
+      color: #FFD700;
+      font-size: 2vw;
+      letter-spacing: 1px;
+    }
+    .rank-score-unit {
+      font-size: 1.2vw;
+      color: #FFF8DC;
+      margin-left: 5px;
+      font-weight: normal;
+    }
+
+    .vault-entry {
+      position: fixed;
+      top: 15px;
+      right: 15px;
+      z-index: 999;
+      font-size: 14px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.5);
+      color: #FFF;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <!-- 轻量级CSS背景粒子 -->
+  <div class="bg-particles" id="particles"></div>
+
+  <a class="vault-entry" href="/token-vault" target="_blank" rel="noopener noreferrer">令牌保险箱</a>
+  
+  <div id="app">
+    <div class="header">
+      <h1>2026年聊城大学社团文化节</h1>
+      <div class="subtitle">疯狂摇一摇 · 拼手速赢大奖</div>
+    </div>
+    
+    <div class="main-content">
+      <div v-if="!gameActive && !showRankings" class="control-panel">
+        <label class="control-label">活动时长(秒):</label>
+        <input type="number" v-model.number="duration" min="5" max="300">
+        <button class="btn btn-start" @click="startGame">🚀 开始摇动</button>
+        <div class="control-label" style="margin-left: 20px;">当前在线人数: <span style="color:#FFF;">{{ playersCount }}</span></div>
+      </div>
+      
+      <div v-if="gameActive" class="control-panel">
+        <div class="timer">⏳ {{ timeLeft }} 秒</div>
+        <button class="btn btn-stop" @click="stopGame">停止活动</button>
+      </div>
+
+      <div v-if="showRankings" class="control-panel">
+        <button class="btn btn-start" @click="resetGame">再来一局</button>
+      </div>
+      
+      <!-- 实时赛道 (限制同时渲染数量提升性能) -->
+      <transition-group name="list" tag="div" class="track-area" v-if="!showRankings">
+        <div class="track" v-for="player in topPlayers" :key="player.userId">
+          <img class="avatar" :src="player.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + player.nickname" alt="">
+          <div class="user-info">{{ player.nickname }}</div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" :style="{ width: getProgressWidth(player.score) + '%' }"></div>
+          </div>
+          <div class="score-text">{{ player.score }}</div>
+        </div>
+        <div v-if="players.length === 0" key="empty-state" style="text-align: center; font-size: 3vw; margin-top: 15vh; font-weight: bold; background: linear-gradient(to bottom, #FFD700 0%, #FFA500 50%, #D2691E 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(2px 3px 4px rgba(0,0,0,0.5)); letter-spacing: 4px;">
+          请大家扫码参与活动...
+        </div>
+      </transition-group>
+      
+      <!-- 最终排名 -->
+      <transition-group name="list" tag="div" class="track-area ranking-board" v-if="showRankings">
+        <h2 key="rank-title" style="font-size: 3vw; color: #FFD700; margin: 0 0 20px 0;">🏆 最终荣誉榜 🏆</h2>
+        <div class="rank-item" v-for="(player, index) in rankings" :key="player.userId" :class="['rank-' + (index + 1)]">
+          <div class="rank-left">
+            <span v-if="index === 0" class="crown-icon">🥇</span>
+            <span v-else-if="index === 1" class="crown-icon">🥈</span>
+            <span v-else-if="index === 2" class="crown-icon">🥉</span>
+            <div class="rank-num">NO.{{ index + 1 }}</div>
+          </div>
+          <div class="rank-middle">
+            <img class="rank-avatar" :src="player.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + player.nickname" alt="">
+            <div class="rank-nickname">{{ player.nickname }}</div>
+          </div>
+          <div class="rank-right">
+            <span class="rank-score">{{ player.score }}</span><span class="rank-score-unit">次</span>
+          </div>
+        </div>
+        <div v-if="rankings.length === 0" key="empty-rank" style="text-align: center; font-size: 2vw; color: #FFD700; margin-top: 10vh;">
+          暂无比赛数据...
+        </div>
+      </transition-group>
+    </div>
+  </div>
+
+  <script>
+    // --- 轻量级背景粒子生成 ---
+    const particlesContainer = document.getElementById('particles');
+    // 仅生成 30 个粒子，几乎不消耗性能
+    for (let i = 0; i < 30; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.animationDuration = (Math.random() * 3 + 2) + 's';
+      p.style.animationDelay = Math.random() * 2 + 's';
+      particlesContainer.appendChild(p);
+    }
+
+    // --- Vue 业务逻辑 ---
+    const queryToken = new URLSearchParams(window.location.search).get('token') || '';
+    const storedToken = localStorage.getItem('host_jwt_token') || '';
+    const hostToken = (queryToken || storedToken).trim();
+    if (queryToken) {
+      localStorage.setItem('host_jwt_token', queryToken.trim());
+    }
+
+    new Vue({
+      el: '#app',
+      data: {
+        socket: null,
+        players: [],
+        playersCount: 0,
+        gameActive: false,
+        duration: 30,
+        timeLeft: 0,
+        timer: null,
+        showRankings: false,
+        rankings: [],
+        maxScore: 1
+      },
+      computed: {
+        // 【核心优化】只渲染前 30 名，防止DOM节点过多导致 Vue diff 和浏览器重绘卡顿
+        topPlayers() {
+          return [...this.players].sort((a, b) => b.score - a.score).slice(0, 30);
+        }
+      },
+      mounted() {
+        this.initSocket();
+      },
+      methods: {
+        initSocket() {
+          this.socket = io(); 
+          
+          this.socket.on('stats_update', (data) => {
+            this.playersCount = data.playersCount || 0;
+          });
+          
+          this.socket.on('score_update', (players) => {
+            this.players = players;
+            // 优化：仅计算前几名的最高分作为进度条基准即可
+            let max = 1;
+            for(let i=0; i < players.length && i < 10; i++) {
+                if(players[i].score > max) max = players[i].score;
+            }
+            if (max > this.maxScore) {
+              this.maxScore = max;
+            }
+          });
+          
+          this.socket.on('game_started', (data) => {
+            this.gameActive = true;
+            this.showRankings = false;
+            this.timeLeft = data.duration;
+            this.maxScore = 10;
+            
+            // 修复计时bug：在重新启动前，必须先清除旧的定时器，防止多个定时器并发导致倒计时变快
+            if (this.timer) {
+              clearInterval(this.timer);
+            }
+            
+            this.timer = setInterval(() => {
+              if (this.timeLeft > 0) {
+                this.timeLeft--;
+              } else {
+                clearInterval(this.timer);
+              }
+            }, 1000);
+          });
+          
+          this.socket.on('game_ended', () => {
+            this.gameActive = false;
+            if (this.timer) {
+              clearInterval(this.timer);
+              this.timer = null;
+            }
+          });
+          
+          this.socket.on('final_rankings', (rankings) => {
+            this.showRankings = true;
+            this.rankings = rankings.slice(0, 10);
+          });
+        },
+        async startGame() {
+          if (this.duration < 5) {
+            alert('时间不能少于5秒');
+            return;
+          }
+          if (!hostToken) {
+            alert('缺少管理端 token，请在地址后追加 ?token=你的JWT');
+            return;
+          }
+          try {
+            const res = await fetch('/api/control/start', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${hostToken}`
+              },
+              body: JSON.stringify({ duration: this.duration })
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              if (res.status === 401) {
+                alert('token 无效或已过期，请重新登录小程序获取新的 token');
+                return;
+              }
+              alert(payload.error || '开始活动失败，请稍后重试');
+              return;
+            }
+          } catch (err) {
+            alert('网络异常，开始活动失败');
+          }
+        },
+        async stopGame() {
+          if (!hostToken) {
+            alert('缺少管理端 token，请在地址后追加 ?token=你的JWT');
+            return;
+          }
+          try {
+            const res = await fetch('/api/control/stop', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${hostToken}`
+              }
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              if (res.status === 401) {
+                alert('token 无效或已过期，请重新登录小程序获取新的 token');
+                return;
+              }
+              alert(payload.error || '结束活动失败，请稍后重试');
+            }
+          } catch (err) {
+            alert('网络异常，结束活动失败');
+          }
+        },
+        resetGame() {
+          this.showRankings = false;
+          this.players.forEach(p => p.score = 0);
+          this.maxScore = 1;
+        },
+        getProgressWidth(score) {
+          let target = this.maxScore > 50 ? this.maxScore * 1.1 : 50;
+          return Math.min(100, (score / target) * 100);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
