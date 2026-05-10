@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="3240" viewBox="0 0 1080 3240">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d8f3ff"/>
+      <stop offset="100%" stop-color="#f7f2e8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="3240" fill="#f7f2e8"/>
+  <rect width="1080" height="760" fill="url(#sky)"/>
+  <rect y="620" width="1080" height="140" fill="#bee59a"/>
+  <circle cx="875" cy="135" r="58" fill="#ffd76a"/>
+  <g fill="#fff"><ellipse cx="190" cy="150" rx="75" ry="34"/><ellipse cx="245" cy="130" rx="66" ry="30"/><ellipse cx="520" cy="162" rx="72" ry="32"/></g>
+  <g>
+    <rect x="80" y="540" width="220" height="220" fill="#b65f4a"/><rect x="340" y="500" width="260" height="260" fill="#c96f56"/><rect x="660" y="520" width="300" height="240" fill="#b55a48"/>
+  </g>
+  <rect x="60" y="80" width="720" height="220" rx="28" fill="#fff"/>
+  <text x="95" y="165" font-size="56" font-family="sans-serif" font-weight="700" fill="#2e6b4a">大学生心理健康指南</text>
+  <text x="95" y="228" font-size="32" font-family="sans-serif" fill="#4a7b5c">从状态评估到行动打卡，7步走出焦虑循环</text>
+  <g transform="translate(845,300)">
+    <circle cx="0" cy="-170" r="40" fill="#ffd8b0"/>
+    <rect x="-70" y="-130" width="140" height="200" rx="16" fill="#6dba75"/>
+    <rect x="-10" y="-70" width="120" height="130" rx="12" fill="#76a8e7"/>
+    <rect x="30" y="-30" width="90" height="120" rx="8" fill="#fff"/>
+  </g>
+  <g font-family="sans-serif">
+    <g id="cards">
+      <rect x="60" y="860" width="960" height="300" rx="34" fill="#e9f7e7"/><rect x="60" y="1190" width="960" height="300" rx="34" fill="#e8f2ff"/><rect x="60" y="1520" width="960" height="300" rx="34" fill="#fff4db"/><rect x="60" y="1850" width="960" height="300" rx="34" fill="#eaf9f5"/><rect x="60" y="2180" width="960" height="300" rx="34" fill="#fff1e8"/><rect x="60" y="2510" width="960" height="300" rx="34" fill="#eaf0ff"/><rect x="60" y="2840" width="960" height="300" rx="34" fill="#edf8e8"/>
+    </g>
+    <g fill="#fff" stroke="#9bc5a4" stroke-width="3">
+      <circle cx="150" cy="1010" r="58"/><circle cx="150" cy="1340" r="58"/><circle cx="150" cy="1670" r="58"/><circle cx="150" cy="2000" r="58"/><circle cx="150" cy="2330" r="58"/><circle cx="150" cy="2660" r="58"/><circle cx="150" cy="2990" r="58"/>
+    </g>
+    <g fill="#4a7b5c" font-size="32" text-anchor="middle"><text x="150" y="1020">1</text><text x="150" y="1350">2</text><text x="150" y="1680">3</text><text x="150" y="2010">4</text><text x="150" y="2340">5</text><text x="150" y="2670">6</text><text x="150" y="3000">7</text></g>
+    <g fill="#2f5e45" font-size="40" font-weight="700">
+      <text x="240" y="980">情绪状态评估（雷达图+情绪温度计）</text>
+      <text x="240" y="1310">常见焦虑源识别（手机/睡眠/饮食/社交）</text>
+      <text x="240" y="1640">自我察觉：4张思维卡片</text>
+      <text x="240" y="1970">管理技巧：呼吸→记录→运动→倾诉</text>
+      <text x="240" y="2300">5个立即可做的行动指南</text>
+      <text x="240" y="2630">7天情绪打卡计划表</text>
+      <text x="240" y="2960">复盘建议与校园支持系统</text>
+    </g>
+    <g fill="#537a64" font-size="28">
+      <text x="240" y="1030">每天1分钟，自评压力、精力、睡眠质量</text>
+      <text x="240" y="1360">识别触发点，找到“我为什么焦虑”</text>
+      <text x="240" y="1690">把“我不行”改写成“我正在学习”</text>
+      <text x="240" y="2020">用流程图形成可重复的稳定习惯</text>
+      <text x="240" y="2350">从今天做一件小事，打破拖延循环</text>
+      <text x="240" y="2680">记录心情、运动、睡眠、社交完成度</text>
+      <text x="240" y="3010">每周回顾一次，必要时寻求心理中心帮助</text>
+    </g>
+  </g>
+  <rect x="80" y="3140" width="920" height="80" rx="24" fill="#ddf3d2"/>
+  <text x="540" y="3192" text-anchor="middle" font-size="32" font-family="sans-serif" fill="#2e6b4a">你并不孤单，向同学、老师和心理中心求助 🌱</text>
+</svg>
